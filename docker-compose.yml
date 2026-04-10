@@ -1,0 +1,398 @@
+# =============================================================================
+#  pi-kit — docker-compose.yml
+#  Raspberry Pi 4 (8 GB RAM) | Autor: pi-kit
+#
+#  ZALECANE usługi: uruchamiają się domyślnie (profiles: [core] lub [smart])
+#  OPCJONALNE:      odkomentuj profile w sekcji "Opcjonalne" i uruchom ponownie
+# =============================================================================
+
+version: "3.9"
+
+# -----------------------------------------------------------------------------
+#  Sieci
+# -----------------------------------------------------------------------------
+networks:
+  proxy:
+    name: proxy
+    driver: bridge
+  internal:
+    name: internal
+    driver: bridge
+    internal: true
+
+# -----------------------------------------------------------------------------
+#  Wolumeny
+# -----------------------------------------------------------------------------
+volumes:
+  nextcloud_data:
+  nextcloud_db:
+  vaultwarden_data:
+  prometheus_data:
+  grafana_data:
+  pihole_data:
+  pihole_dnsmasq:
+  npm_data:
+  npm_letsencrypt:
+  npm_db:
+  portainer_data:
+  homeassistant_config:
+  filebrowser_data:
+
+# =============================================================================
+#  ZALECANE — WARSTWA 1: Fundament sieci
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  #  Pi-Hole — blokowanie reklam DNS (~80 MB RAM)
+  # ---------------------------------------------------------------------------
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    restart: unless-stopped
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8053:80/tcp"
+    environment:
+      TZ: ${TZ}
+      WEBPASSWORD: ${PIHOLE_WEB_PASSWORD}
+      DNSMASQ_LISTENING: all
+    volumes:
+      - pihole_data:/etc/pihole
+      - pihole_dnsmasq:/etc/dnsmasq.d
+    networks:
+      - proxy
+    labels:
+      - "com.pi-kit.service=pihole"
+      - "com.pi-kit.category=dns"
+
+  # ---------------------------------------------------------------------------
+  #  Cloudflare DDNS — automatyczna aktualizacja IP (~20 MB RAM)
+  # ---------------------------------------------------------------------------
+  cloudflare-ddns:
+    image: timothyjmiller/cloudflare-ddns:latest
+    container_name: cloudflare-ddns
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+    volumes:
+      - ./cloudflare-ddns/config.json:/config.json:ro
+    networks:
+      - internal
+    labels:
+      - "com.pi-kit.service=cloudflare-ddns"
+      - "com.pi-kit.category=dns"
+
+  # ---------------------------------------------------------------------------
+  #  NGINX Proxy Manager — reverse proxy + SSL (~50 MB RAM)
+  # ---------------------------------------------------------------------------
+  nginx-proxy-manager:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: nginx-proxy-manager
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "81:81"
+    environment:
+      DB_SQLITE_FILE: /data/database.sqlite
+    volumes:
+      - npm_data:/data
+      - npm_letsencrypt:/etc/letsencrypt
+    networks:
+      - proxy
+    labels:
+      - "com.pi-kit.service=nginx-proxy-manager"
+      - "com.pi-kit.category=proxy"
+
+# =============================================================================
+#  ZALECANE — WARSTWA 2: Zarządzanie serwerem
+# =============================================================================
+
+  # ---------------------------------------------------------------------------
+  #  Portainer — zarządzanie Docker (~80 MB RAM)
+  # ---------------------------------------------------------------------------
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      - proxy
+    labels:
+      - "com.pi-kit.service=portainer"
+      - "com.pi-kit.category=management"
+
+  # ---------------------------------------------------------------------------
+  #  Homarr — dashboard startowy (~80 MB RAM)
+  # ---------------------------------------------------------------------------
+  homarr:
+    image: ghcr.io/ajnart/homarr:latest
+    container_name: homarr
+    restart: unless-stopped
+    ports:
+      - "7575:7575"
+    volumes:
+      - ./homarr/configs:/app/data/configs
+      - ./homarr/icons:/app/public/icons
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      TZ: ${TZ}
+    networks:
+      - proxy
+    labels:
+      - "com.pi-kit.service=homarr"
+      - "com.pi-kit.category=dashboard"
+
+  # ---------------------------------------------------------------------------
+  #  File Browser — przeglądarka plików przez web (~30 MB RAM)
+  # ---------------------------------------------------------------------------
+  filebrowser:
+    image: filebrowser/filebrowser:latest
+    container_name: filebrowser
+    restart: unless-stopped
+    ports:
+      - "8085:80"
+    volumes:
+      - /home/${USER:-pi}:/srv
+      - filebrowser_data:/database
+      - ./filebrowser/settings.json:/.filebrowser.json
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+    networks:
+      - proxy
+    labels:
+      - "com.pi-kit.service=filebrowser"
+      - "com.pi-kit.category=files"
+
+# =============================================================================
+#  ZALECANE — WARSTWA 3: Twoje dane
+# =============================================================================
+
+  # ---------------------------------------------------------------------------
+  #  Nextcloud DB (MariaDB) — baza danych (~200 MB RAM)
+  # ---------------------------------------------------------------------------
+  nextcloud-db:
+    image: mariadb:10.11
+    container_name: nextcloud-db
+    restart: unless-stopped
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW --innodb-file-per-table=1 --skip-innodb-read-only-compressed
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+    volumes:
+      - nextcloud_db:/var/lib/mysql
+    networks:
+      - internal
+    labels:
+      - "com.pi-kit.service=nextcloud-db"
+      - "com.pi-kit.category=database"
+
+  # ---------------------------------------------------------------------------
+  #  Nextcloud — własna chmura (~300 MB RAM idle, ~500 MB praca)
+  # ---------------------------------------------------------------------------
+  nextcloud:
+    image: nextcloud:stable
+    container_name: nextcloud
+    restart: unless-stopped
+    ports:
+      - "8083:80"
+    depends_on:
+      - nextcloud-db
+    environment:
+      MYSQL_HOST: nextcloud-db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${PI_IP} nextcloud.${CF_RECORD_NAME}
+      TZ: ${TZ}
+    volumes:
+      - nextcloud_data:/var/www/html
+    networks:
+      - proxy
+      - internal
+    labels:
+      - "com.pi-kit.service=nextcloud"
+      - "com.pi-kit.category=cloud"
+
+  # ---------------------------------------------------------------------------
+  #  Vaultwarden — menedżer haseł (~60 MB RAM)
+  # ---------------------------------------------------------------------------
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    environment:
+      WEBSOCKET_ENABLED: "true"
+      ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
+      DOMAIN: https://vault.${CF_RECORD_NAME}
+      TZ: ${TZ}
+    volumes:
+      - vaultwarden_data:/data
+    networks:
+      - proxy
+    labels:
+      - "com.pi-kit.service=vaultwarden"
+      - "com.pi-kit.category=security"
+
+# =============================================================================
+#  ZALECANE — WARSTWA 4: Smart home
+# =============================================================================
+
+  # ---------------------------------------------------------------------------
+  #  Home Assistant — centrum smart home (~300 MB RAM)
+  # ---------------------------------------------------------------------------
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - homeassistant_config:/config
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      - "com.pi-kit.service=homeassistant"
+      - "com.pi-kit.category=smarthome"
+
+# =============================================================================
+#  ZALECANE — WARSTWA 5: Monitoring
+# =============================================================================
+
+  # ---------------------------------------------------------------------------
+  #  Prometheus — zbieranie metryk (~80 MB RAM)
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - proxy
+      - internal
+    labels:
+      - "com.pi-kit.service=prometheus"
+      - "com.pi-kit.category=monitoring"
+
+  # ---------------------------------------------------------------------------
+  #  Node Exporter — metryki systemu (~20 MB RAM)
+  # ---------------------------------------------------------------------------
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    networks:
+      - internal
+    labels:
+      - "com.pi-kit.service=node-exporter"
+      - "com.pi-kit.category=monitoring"
+
+  # ---------------------------------------------------------------------------
+  #  Grafana — wykresy i dashboardy (~100 MB RAM)
+  # ---------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      TZ: ${TZ}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - proxy
+      - internal
+    labels:
+      - "com.pi-kit.service=grafana"
+      - "com.pi-kit.category=monitoring"
+
+# =============================================================================
+#  OPCJONALNE — odkomentuj żeby włączyć
+# =============================================================================
+
+  # ---------------------------------------------------------------------------
+  #  Twingate Connector — bezpieczny zdalny dostęp
+  #  Wymaga: konta na twingate.com i wygenerowania tokenu
+  # ---------------------------------------------------------------------------
+  # twingate:
+  #   image: twingate/connector:latest
+  #   container_name: twingate
+  #   restart: unless-stopped
+  #   environment:
+  #     TWINGATE_NETWORK: "twoja-siec.twingate.com"
+  #     TWINGATE_ACCESS_TOKEN: "twoj_access_token"
+  #     TWINGATE_REFRESH_TOKEN: "twoj_refresh_token"
+  #   networks:
+  #     - proxy
+  #   labels:
+  #     - "com.pi-kit.service=twingate"
+  #     - "com.pi-kit.category=vpn"
+
+  # ---------------------------------------------------------------------------
+  #  Fail2Ban — ochrona przed atakami brute-force
+  #  Uwaga: wymaga dostępu do logów systemowych
+  # ---------------------------------------------------------------------------
+  # fail2ban:
+  #   image: crazymax/fail2ban:latest
+  #   container_name: fail2ban
+  #   restart: unless-stopped
+  #   network_mode: host
+  #   cap_add:
+  #     - NET_ADMIN
+  #     - NET_RAW
+  #   volumes:
+  #     - /var/log:/var/log:ro
+  #     - ./fail2ban/data:/data
+  #   environment:
+  #     TZ: ${TZ}
+  #     F2B_LOG_TARGET: STDOUT
+  #     F2B_LOG_LEVEL: INFO
+  #   labels:
+  #     - "com.pi-kit.service=fail2ban"
+  #     - "com.pi-kit.category=security"

@@ -1,0 +1,132 @@
+╔══════════════════════════════════════════════════════════════════╗
+║              pi-kit — ZACZNIJ TUTAJ                             ║
+║              Raspberry Pi 4 (8 GB RAM)                          ║
+╚══════════════════════════════════════════════════════════════════╝
+
+Wykonuj komendy PO KOLEI. Każdy krok musi zakończyć się sukcesem.
+
+══════════════════════════════════════════════════════════════════
+ KROK 0 — Skopiuj projekt na Raspberry Pi
+══════════════════════════════════════════════════════════════════
+
+  # Na swoim komputerze:
+  scp -r pi-kit/ pi@192.168.1.XXX:/home/pi/
+
+  # Lub sklonuj z git (jeśli tam umieścisz):
+  # git clone https://github.com/TWOJE_REPO/pi-kit.git
+
+══════════════════════════════════════════════════════════════════
+ KROK 1 — Instalacja systemu i Docker
+══════════════════════════════════════════════════════════════════
+
+  sudo bash scripts/00_install.sh
+
+  # Po zakończeniu — WYLOGUJ SIĘ i zaloguj ponownie!
+  exit
+  # (zaloguj się ponownie przez SSH)
+
+══════════════════════════════════════════════════════════════════
+ KROK 2 — Wypełnij hasła
+══════════════════════════════════════════════════════════════════
+
+  nano docker/.env
+
+  # Zmień WSZYSTKIE pola z "zmien_mnie_" na swoje hasła.
+  # Ctrl+O → Enter → Ctrl+X żeby zapisać i wyjść.
+
+  # Opcjonalnie wygeneruj silne hasło:
+  openssl rand -base64 20
+
+══════════════════════════════════════════════════════════════════
+ KROK 3 — Konfiguracja automatyczna
+══════════════════════════════════════════════════════════════════
+
+  bash scripts/01_configure.sh
+
+  # Skrypt:
+  # ✓ Sprawdzi czy hasła są zmienione
+  # ✓ Wykryje Twój lokalny adres IP
+  # ✓ Wygeneruje pliki konfiguracyjne
+
+══════════════════════════════════════════════════════════════════
+ KROK 4 — Uruchom stack
+══════════════════════════════════════════════════════════════════
+
+  bash scripts/02_start.sh
+
+  # Przy pierwszym uruchomieniu pobieranie obrazów może zająć
+  # 5-15 minut w zależności od szybkości internetu.
+
+══════════════════════════════════════════════════════════════════
+ KROK 5 — Weryfikacja
+══════════════════════════════════════════════════════════════════
+
+  bash scripts/03_verify.sh
+
+  # Sprawdza czy wszystkie kontenery działają i odpowiadają HTTP.
+
+══════════════════════════════════════════════════════════════════
+ KROK 6 — Konfiguracja po starcie
+══════════════════════════════════════════════════════════════════
+
+  # Przeczytaj instrukcje dla każdej usługi:
+  cat docs/INSTRUKCJA_SERWISOW.md
+
+  # Lub po prostu otwórz dashboard:
+  # http://TWOJE_IP:7575
+
+══════════════════════════════════════════════════════════════════
+ CODZIENNE UŻYCIE
+══════════════════════════════════════════════════════════════════
+
+  bash scripts/manage.sh status      ← sprawdź co działa
+  bash scripts/manage.sh logs        ← podejrzyj logi
+  bash scripts/manage.sh logs pihole ← logi konkretnej usługi
+  bash scripts/manage.sh restart     ← restart wszystkiego
+  bash scripts/manage.sh update      ← aktualizuj obrazy
+  bash scripts/manage.sh backup      ← wykonaj backup danych
+  bash scripts/manage.sh stop        ← zatrzymaj wszystko
+  bash scripts/manage.sh prune       ← wyczyść stare obrazy
+
+══════════════════════════════════════════════════════════════════
+ ADRESY USŁUG (podmień TWOJE_IP)
+══════════════════════════════════════════════════════════════════
+
+  http://TWOJE_IP:7575       ← Homarr (dashboard — zacznij tutaj)
+  http://TWOJE_IP:9000       ← Portainer (zarządzanie Docker)
+  http://TWOJE_IP:8053/admin ← Pi-Hole (blokowanie reklam)
+  http://TWOJE_IP:81         ← NGINX Proxy Manager
+  http://TWOJE_IP:8083       ← Nextcloud (chmura)
+  http://TWOJE_IP:8082       ← Vaultwarden (hasła)
+  http://TWOJE_IP:8123       ← Home Assistant (smart home)
+  http://TWOJE_IP:3000       ← Grafana (wykresy)
+  http://TWOJE_IP:8085       ← File Browser (pliki)
+  http://TWOJE_IP:9090       ← Prometheus (metryki)
+
+══════════════════════════════════════════════════════════════════
+ OPCJONALNE USŁUGI (Twingate, Fail2Ban)
+══════════════════════════════════════════════════════════════════
+
+  # Odkomentuj sekcje w docker/docker-compose.yml
+  # i uruchom ponownie:
+  nano docker/docker-compose.yml
+  bash scripts/manage.sh start
+
+══════════════════════════════════════════════════════════════════
+ ROZWIĄZYWANIE PROBLEMÓW
+══════════════════════════════════════════════════════════════════
+
+  # Kontener nie startuje:
+  docker logs NAZWA_KONTENERA
+
+  # Restart jednego kontenera:
+  bash scripts/manage.sh restart nextcloud
+
+  # Sprawdź zużycie RAM:
+  free -h
+
+  # Sprawdź miejsce na dysku:
+  df -h
+
+  # Wszystkie procesy i RAM:
+  htop
