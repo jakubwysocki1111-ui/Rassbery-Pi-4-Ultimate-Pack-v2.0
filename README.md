@@ -3,7 +3,7 @@
 **Gotowy homelab na Raspberry Pi 4 (8 GB RAM)**  
 Spersonalizowany zestaw usług wybranych na podstawie Twoich potrzeb.
 
-\---
+\___
 
 ## 📋 Spis treści
 
@@ -17,7 +17,7 @@ Spersonalizowany zestaw usług wybranych na podstawie Twoich potrzeb.
 * [Backup](#-backup)
 * [Rozwiązywanie problemów](#-rozwiązywanie-problemów)
 
-\---
+\___
 
 ## ✅ Twój zestaw usług
 
@@ -52,7 +52,7 @@ Usługi dobrane na podstawie Twoich odpowiedzi. Podzielone na 5 warstw wdrożeni
 
 Na podstawie Twoich odpowiedzi pominięto: Jellyfin, Plex, Tautulli, Radarr, Sonarr, Lidarr, Bazarr, Prowlarr, Overseerr, qBittorrent, NZBGet, Immich, Docmost, Hoarder, Frigate, Zigbee2MQTT, Octoprint, InfluxDB2, TeslaMate, Glance.
 
-\---
+\___
 
 ## 💾 Zużycie RAM
 
@@ -93,7 +93,7 @@ bash scripts/manage.sh status
 docker stats --no-stream
 ```
 
-\---
+\___
 
 ## 🔧 Wymagania
 
@@ -113,7 +113,7 @@ docker stats --no-stream
 
 * Konto Cloudflare + własna domena dla NGINX Proxy Manager i DDNS
 
-\---
+\___
 
 ## 🚀 Szybki start
 
@@ -141,7 +141,7 @@ bash scripts/03\_verify.sh
 
 Po uruchomieniu otwórz dashboard: **http://TWOJE\_IP:7575**
 
-\---
+\___
 
 ## 📁 Struktura projektu
 
@@ -177,7 +177,7 @@ pi-kit/
     └── INSTRUKCJA\_SERWISOW.md     ← co zrobić po pierwszym starcie każdego serwisu
 ```
 
-\---
+\___
 
 ## 🌐 Adresy usług
 
@@ -198,7 +198,7 @@ Zastąp `TWOJE\_IP` lokalnym adresem Pi (sprawdź: `hostname -I`).
 
 > ⚠️ \*\*Bezpieczeństwo:\*\* Zmień domyślne hasła przy pierwszym logowaniu do każdej usługi!
 
-\---
+\___
 
 ## 🔒 Opcjonalne usługi
 
@@ -226,7 +226,7 @@ sudo systemctl enable --now cockpit.socket
 
 Cockpit daje dostęp do: terminala webowego, logów systemowych, zarządzania dyskami, monitoringu CPU/RAM/sieci — wszystko przez przeglądarkę bez SSH.
 
-\---
+\___
 
 ## 💾 Backup
 
@@ -264,7 +264,7 @@ crontab -e
 bash scripts/manage.sh restore backups/20240101\_030000
 ```
 
-\---
+\___
 
 ## 🔧 Rozwiązywanie problemów
 
@@ -328,7 +328,7 @@ docker exec grafana grafana-cli admin reset-admin-password NOWE\_HASLO
 docker exec -it filebrowser filebrowser users update admin --password NOWE\_HASLO
 ```
 
-\---
+\___
 
 ## 📝 Aktualizacje
 
@@ -340,8 +340,7 @@ bash scripts/manage.sh update
 bash scripts/manage.sh backup
 bash scripts/manage.sh update
 ```
-
-\---
+\___
 
 ## 🛡️ Bezpieczeństwo — checklista
 
