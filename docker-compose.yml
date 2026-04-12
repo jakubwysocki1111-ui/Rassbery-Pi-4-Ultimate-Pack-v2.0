@@ -360,39 +360,39 @@ services:
   #  Twingate Connector — bezpieczny zdalny dostęp
   #  Wymaga: konta na twingate.com i wygenerowania tokenu
   # ---------------------------------------------------------------------------
-  # twingate:
-  #   image: twingate/connector:latest
-  #   container_name: twingate
-  #   restart: unless-stopped
-  #   environment:
-  #     TWINGATE_NETWORK: "twoja-siec.twingate.com"
-  #     TWINGATE_ACCESS_TOKEN: "twoj_access_token"
-  #     TWINGATE_REFRESH_TOKEN: "twoj_refresh_token"
-  #   networks:
-  #     - proxy
-  #   labels:
-  #     - "com.pi-kit.service=twingate"
-  #     - "com.pi-kit.category=vpn"
+   twingate:
+     image: twingate/connector:latest
+     container_name: twingate
+     restart: unless-stopped
+     environment:
+       TWINGATE_NETWORK: "twoja-siec.twingate.com"
+       TWINGATE_ACCESS_TOKEN: "twoj_access_token"
+       TWINGATE_REFRESH_TOKEN: "twoj_refresh_token"
+     networks:
+       - proxy
+     labels:
+       - "com.pi-kit.service=twingate"
+       - "com.pi-kit.category=vpn"
 
   # ---------------------------------------------------------------------------
   #  Fail2Ban — ochrona przed atakami brute-force
   #  Uwaga: wymaga dostępu do logów systemowych
   # ---------------------------------------------------------------------------
-  # fail2ban:
-  #   image: crazymax/fail2ban:latest
-  #   container_name: fail2ban
-  #   restart: unless-stopped
-  #   network_mode: host
-  #   cap_add:
-  #     - NET_ADMIN
-  #     - NET_RAW
-  #   volumes:
-  #     - /var/log:/var/log:ro
-  #     - ./fail2ban/data:/data
-  #   environment:
-  #     TZ: ${TZ}
-  #     F2B_LOG_TARGET: STDOUT
-  #     F2B_LOG_LEVEL: INFO
-  #   labels:
-  #     - "com.pi-kit.service=fail2ban"
-  #     - "com.pi-kit.category=security"
+   fail2ban:
+     image: crazymax/fail2ban:latest
+     container_name: fail2ban
+     restart: unless-stopped
+     network_mode: host
+     cap_add:
+       - NET_ADMIN
+       - NET_RAW
+     volumes:
+       - /var/log:/var/log:ro
+       - ./fail2ban/data:/data
+     environment:
+       TZ: ${TZ}
+       F2B_LOG_TARGET: STDOUT
+       F2B_LOG_LEVEL: INFO
+     labels:
+       - "com.pi-kit.service=fail2ban"
+       - "com.pi-kit.category=security"
